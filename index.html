@@ -162,7 +162,7 @@ footer {
     <h2>Panel de control</h2>
 
     <div class="estado">
-        Versión 0.5 — Verificando sesión
+        Versión 0.6 — Verificando sesión
         <br>
         
     </div>
@@ -268,7 +268,7 @@ footer {
             Todavía no se realizan operaciones
             sobre la base de datos.
         </p>
-        <div id="inicialModulo" hidden>
+        <div id="trasModulo" hidden><p>Solo recipientes relevados y con capacidad configurada. Se conservan los lotes originales.</p><p id="trEstado" role="status"></p><form id="trForm"><fieldset id="trCampos" disabled style="border:0;padding:0"><h3>Orígenes</h3><div id="trOrigen"></div><button type="button" class="cerrar" id="trAddO">+ Origen</button><h3>Destinos</h3><div id="trDestino"></div><button type="button" class="cerrar" id="trAddD">+ Destino</button><p id="trResumen"></p><div id="trMermas"></div><label><input type="checkbox" id="trAcepta"> Confirmo las mermas indicadas por lote</label><p><label>Observaciones <input id="trObs" maxlength="500"></label></p><button class="cerrar" type="submit">Confirmar trasiego</button></fieldset></form><p><button class="cerrar" id="trReload">Actualizar / nueva operación</button></p></div><div id="inicialModulo" hidden>
 <p id="iniProgreso"></p><p id="iniEstado" role="status" aria-live="polite"></p>
 <form id="iniForm"><fieldset id="iniCampos" disabled style="border:0;padding:0;margin:0">
 <label for="iniRec">Recipiente pendiente</label><select id="iniRec" required></select><p id="iniCap"></p>
@@ -294,7 +294,7 @@ footer {
 </main>
 
 <footer>
-    WINERY APP | Versión 0.5 | Gestión vitivinícola
+    WINERY APP | Versión 0.6 | Gestión vitivinícola
 </footer>
 
 <script>
@@ -306,7 +306,9 @@ function abrir(nombre) {
     document.getElementById("inventarioModulo").hidden = !esInventario;
     const esInicial = nombre === 'Inventario inicial';
     document.getElementById('inicialModulo').hidden = !esInicial;
-    document.getElementById("pendienteModulo").hidden = esInventario || esInicial;
+    document.getElementById("pendienteModulo").hidden = esInventario || esInicial || nombre==='Nuevo movimiento';
+    porId('trasModulo').hidden=nombre!=='Nuevo movimiento';
+    if(nombre==='Nuevo movimiento') cargarTras(); else limpiarTras();
     if(esInicial) cargarInicial(); else limpiarInicial();
     if (esInventario) cargarInventario();
     else limpiarInventario();
@@ -315,7 +317,7 @@ function abrir(nombre) {
     
     function cerrar() {
         document.getElementById("detalle").hidden = true;
-        limpiarInventario(); limpiarInicial();
+        limpiarInventario(); limpiarInicial(); limpiarTras();
         window.scrollTo({top: 0, behavior: "smooth"});
     }
     </script>
@@ -467,6 +469,21 @@ const prop=campo('Propietario','propietario_id',iniDatos.propietarios,x=>x.nombr
 async function iniGuardar(vacio){if(iniOcupado||!iniDatos)return;const r=iniRecipiente();if(!r)return;const rows=[...porId('iniFilas').children];if(vacio&&rows.length){porId('iniEstado').textContent='Quitá las filas de vino antes de registrar vacío.';return;}if(!vacio&&!rows.length){porId('iniEstado').textContent='Agregá al menos un vino.';return;}const config=r.capacidad_variable&&porId('iniConfig').checked;const cantidad=config?Number(porId('iniCantidad').value):null;const individual=config?Number(porId('iniIndividual').value):null;if(config&&(!Number.isInteger(cantidad)||cantidad<=0||!Number.isFinite(individual)||individual<=0)){porId('iniEstado').textContent='Completá cantidad y capacidad individual válidas.';return;}if(!vacio&&!porId('iniForm').reportValidity())return;const vinos=rows.map(row=>Object.fromEntries([...row.querySelectorAll('[name]')].map(el=>[el.name,el.name==='denominacion'?el.value.trim():Number(el.value)])));const total=iniTotalizar();if(total>iniCapacidad()||(!vacio&&vinos.some(x=>!x.denominacion||x.litros<=0))){porId('iniEstado').textContent='Revisá capacidad, litros y denominaciones.';return;}if(!confirm('Confirmar '+r.codigo+' con '+fmtInv.format(total)+' L? Esta carga no podrá repetirse.'))return;const v=iniVersion;iniOcupado=true;porId('iniCampos').disabled=true;porId('iniRecargar').disabled=true;porId('iniEstado').textContent='Registrando…';try{const {data,error}=await db.rpc('cargar_inicial',{p_recipiente:r.id,p_vinos:vinos,p_cantidad:cantidad,p_capacidad:individual});if(v!==iniVersion)return;if(error)throw error;await cargarInicial();if(usuarioActual&&!porId('inicialModulo').hidden)porId('iniEstado').textContent='Registrado: '+r.codigo+' · '+fmtInv.format(total)+' L. '+porId('iniEstado').textContent;cargarPanel(versionPanel);}catch(e){if(v===iniVersion){porId('iniEstado').textContent='No se confirmó la carga: '+e.message+'. Si hubo un corte de conexión, actualizá pendientes antes de reintentar.';porId('iniCampos').disabled=false;}}finally{iniOcupado=false;porId('iniRecargar').disabled=false;}}
 porId('iniRec').addEventListener('change',iniSeleccion);porId('iniConfig').addEventListener('change',()=>{porId('iniConfigCampos').hidden=!porId('iniConfig').checked;iniTotalizar();});for(const id of ['iniCantidad','iniIndividual'])porId(id).addEventListener('input',iniTotalizar);porId('iniAgregar').onclick=iniAgregar;porId('iniVacio').onclick=()=>iniGuardar(true);porId('iniForm').onsubmit=e=>{e.preventDefault();iniGuardar(false);};porId('iniRecargar').onclick=()=>{if(!iniOcupado&&(!porId('iniFilas').children.length||confirm('Descartar filas sin guardar?')))cargarInicial();};
 
+
+let trDatos=[], trVersion=0,trBusy=false,trToken=null;
+function limpiarTras(){++trVersion;trDatos=[];trToken=null;porId('trCampos').disabled=true;for(const id of ['trOrigen','trDestino','trMermas'])porId(id).replaceChildren();for(const id of ['trEstado','trResumen'])porId(id).textContent='';porId('trObs').value='';porId('trAcepta').checked=false;}
+async function cargarTras(){if(trBusy)return;limpiarTras();const v=trVersion;porId('trEstado').textContent='Consultando stock…';try{const [a,b]=await Promise.all([db.rpc('inventario_administrador'),db.rpc('catalogos_inicial')]);if(v!==trVersion)return;if(a.error)throw a.error;if(b.error)throw b.error;const ids=new Set(b.data.recipientes.filter(r=>r.relevado&&Number(r.capacidad_litros)>0).map(r=>String(r.id)));trDatos=a.data.filter(r=>ids.has(String(r.id))).sort((a,b)=>codigo(a).localeCompare(codigo(b),'es',{numeric:true}));porId('trCampos').disabled=false;porId('trEstado').textContent='Seleccioná los lotes y litros reales. Si falta un destino, relevá primero ese recipiente.';trFila(false);trFila(true);}catch(e){if(v===trVersion)porId('trEstado').textContent=e.message;}}
+function trFilas(dest){return [...porId(dest?'trDestino':'trOrigen').children];}
+function trLotes(){const m=new Map();for(const row of trFilas(false)){const r=trDatos.find(r=>String(r.id)===row.querySelector('[name=rec]').value);const l=r?.vinos.find(l=>String(l.lote_id)===row.querySelector('[name=lote]').value);if(l)m.set(String(l.lote_id),l);}return m;}
+function trEtiqueta(l){return [l.propietario,l.denominacion,l.cosecha,'Lote '+l.lote_id].join(' · ');}
+function trOpciones(sel,items){const old=sel.value;sel.replaceChildren();opcion(sel,'','Seleccionar');for(const [id,label] of items)opcion(sel,id,label);if([...sel.options].some(o=>o.value===old))sel.value=old;}
+function trActualizar(){for(const row of trFilas(true))trOpciones(row.querySelector('[name=lote]'),[...trLotes()].map(([id,l])=>[id,trEtiqueta(l)]));trTotal();}
+function trFila(dest){const row=document.createElement('div');row.className='ini-row';const g=document.createElement('div');g.className='ini-grid';row.append(g);function campo(label,name,tag){const l=document.createElement('label');l.textContent=label;const e=document.createElement(tag);e.name=name;e.required=true;l.append(e);g.append(l);return e;}const rec=campo('Recipiente','rec','select'),lote=campo('Lote','lote','select'),lit=campo('Litros','litros','input');lit.type='number';lit.min='0.01';lit.step='0.01';lit.max='9999999999.99';trOpciones(rec,trDatos.filter(r=>dest||r.vinos.some(l=>Number(l.litros)>0)).map(r=>[r.id,codigo(r)+' · '+fmtInv.format(Number(dest?r.litros_disponibles:r.litros_ocupados))+' L']));function elegir(){if(!dest){const r=trDatos.find(r=>String(r.id)===rec.value);trOpciones(lote,(r?.vinos||[]).filter(l=>Number(l.litros)>0).map(l=>[l.lote_id,trEtiqueta(l)+' · '+fmtInv.format(Number(l.litros))+' L']));}trActualizar();}rec.onchange=elegir;lote.onchange=trActualizar;lit.oninput=trTotal;const b=document.createElement('button');b.type='button';b.textContent='Quitar';b.onclick=()=>{row.remove();trActualizar();};row.append(b);porId(dest?'trDestino':'trOrigen').append(row);elegir();}
+function trMovs(){return [false,true].flatMap(dest=>trFilas(dest).map(r=>({recipiente_id:Number(r.querySelector('[name=rec]').value),lote_id:Number(r.querySelector('[name=lote]').value),sentido:dest?'INGRESO':'EGRESO',litros:Number(r.querySelector('[name=litros]').value)})));}
+function trTotal(){porId('trAcepta').checked=false;const m=trMovs(),sum=s=>m.filter(x=>x.sentido===s).reduce((a,x)=>a+Math.round(x.litros*100),0);const e=sum('EGRESO'),i=sum('INGRESO');porId('trResumen').textContent='Egreso: '+fmtInv.format(e/100)+' L · Ingreso: '+fmtInv.format(i/100)+' L · Diferencia: '+fmtInv.format((e-i)/100)+' L';const box=porId('trMermas');box.replaceChildren();for(const [id,l] of trLotes()){const d=m.filter(x=>String(x.lote_id)===id).reduce((a,x)=>a+(x.sentido==='EGRESO'?1:-1)*Math.round(x.litros*100),0);const p=document.createElement('p');p.textContent=trEtiqueta(l)+' · Merma: '+fmtInv.format(d/100)+' L';box.append(p);}}
+porId('trAddO').onclick=()=>trFila(false);porId('trAddD').onclick=()=>trFila(true);porId('trReload').onclick=()=>{if(!trBusy&&confirm('Actualizar stock y descartar el formulario actual?'))cargarTras();};
+porId('trForm').onsubmit=async e=>{e.preventDefault();if(trBusy)return;const m=trMovs();if(!trFilas(false).length||!trFilas(true).length||m.some(x=>!x.recipiente_id||!x.lote_id||!Number.isFinite(x.litros)||x.litros<=0)){porId('trEstado').textContent='Completá orígenes y destinos válidos.';return;}if(!confirm('Confirmar operación real? Revisá los litros y mermas.'))return;trBusy=true;const v=trVersion;trToken=trToken||crypto.randomUUID();porId('trCampos').disabled=true;porId('trReload').disabled=true;try{const {data,error}=await db.rpc('trasiego_administrador',{p_movimientos:m,p_observaciones:porId('trObs').value,p_solicitud:trToken,p_acepta_merma:porId('trAcepta').checked});if(v!==trVersion)return;if(error)throw error;porId('trEstado').textContent='Operación '+data.operacion_id+' confirmada. Actualizá para iniciar otra.';cargarPanel(versionPanel);}catch(err){if(v===trVersion){porId('trEstado').textContent='No se pudo verificar la confirmación: '+err.message+'. Actualizá y revisá el inventario antes de repetir.';}}finally{trBusy=false;porId('trReload').disabled=false;}};
+
 let versionPanel = 0;
 
 async function cargarPanel(version) {
@@ -494,7 +511,7 @@ async function cargarPanel(version) {
             formato.format(data.propietarios);
 
         estado.textContent =
-            "Versión 0.5 — Base de datos conectada";
+            "Versión 0.6 — Base de datos conectada";
 
     } catch (error) {
         if (version !== versionPanel) return;
@@ -509,7 +526,7 @@ async function cargarPanel(version) {
 function actualizarSesion(session) {
     const nuevoUsuario = session?.user?.id ?? null;
     if (nuevoUsuario !== usuarioActual || !session) {
-        limpiarInventario(); limpiarInicial();
+        limpiarInventario(); limpiarInicial(); limpiarTras();
         porId('detalle').hidden = true;
         porId('inventarioModulo').hidden = true;
         porId('invBuscar').value = '';
