@@ -143,6 +143,8 @@ footer {
     font-size: 12px;
     padding: 30px;
 }
+
+.inv-tools{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.inv-tools input,.inv-tools select{padding:11px;border:1px solid #ccc;border-radius:6px;font:inherit;max-width:100%}.inv-tools input{flex:1;min-width:180px}.inv-scroll{overflow:auto}.inv-table{border-collapse:collapse;width:100%;font-size:14px}.inv-table th,.inv-table td{padding:12px 9px;border-bottom:1px solid #e1e4e8;text-align:left;vertical-align:top}.inv-table th{background:#f4f5f7;white-space:nowrap}.inv-table button{cursor:pointer;color:var(--vino);background:white;border:1px solid #ccc;border-radius:5px;padding:7px}.inv-bar{width:85px;height:7px;background:#e1e4e8;border-radius:5px;overflow:hidden;margin-top:5px}.inv-bar span{display:block;height:100%;background:var(--vino)}.inv-summary{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0;color:#555}.inv-detail{background:#faf7f8}.inv-detail p{margin:5px 0}.inv-note{color:#687078;font-size:13px}#invStatus{min-height:20px}.inv-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}@media(max-width:600px){#detalle{padding:12px}header{padding-right:125px}.modulos{grid-template-columns:1fr}}
 </style>
 </head>
 
@@ -158,9 +160,9 @@ footer {
     <h2>Panel de control</h2>
 
     <div class="estado">
-        Versión 0.1 — Demostración
+        Versión 0.4 — Verificando sesión
         <br>
-        Base de datos aún no conectada.
+        
     </div>
 
     <div class="indicadores">
@@ -259,11 +261,22 @@ footer {
 
     <section id="detalle" hidden>
         <h2 id="tituloModulo"></h2>
-        <p>
+        <p id="pendienteModulo">
             Módulo pendiente de implementación.
             Todavía no se realizan operaciones
             sobre la base de datos.
         </p>
+        <div id="inventarioModulo" hidden>
+            <div class="inv-tools">
+                <input id="invBuscar" type="search" placeholder="Pileta, propietario, varietal, cosecha…" aria-label="Buscar inventario">
+                <select id="invFiltro" aria-label="Estado del recipiente"><option value="todos">Todos los recipientes</option><option value="ocupado">Ocupados</option><option value="vacio">Vacíos con capacidad</option><option value="sin">Sin capacidad configurada</option></select>
+                <button class="cerrar" id="invActualizar">Actualizar</button>
+            </div>
+            <div class="inv-summary" id="invResumen"></div>
+            <p id="invStatus" role="status"></p>
+            <div class="inv-scroll"><table class="inv-table"><thead><tr><th>Recipiente</th><th>Capacidad (L)</th><th>Stock (L)</th><th>Disponible (L)</th><th>Ocupación</th><th>Vino / propietario</th><th>Detalle</th></tr></thead><tbody id="invFilas"></tbody></table></div>
+            <p class="inv-note">Consulta de solo lectura. Los lotes de barricas sin capacidad configurada se muestran por separado. Los totales corresponden a los recipientes filtrados.</p>
+        </div>
         <button class="cerrar" onclick="cerrar()">
             Volver al panel
         </button>
@@ -272,7 +285,7 @@ footer {
 </main>
 
 <footer>
-    WINERY APP | Versión 0.1 | Gestión vitivinícola
+    WINERY APP | Versión 0.4 | Gestión vitivinícola
 </footer>
 
 <script>
@@ -280,11 +293,17 @@ function abrir(nombre) {
     document.getElementById("tituloModulo").textContent = nombre;
     const detalle = document.getElementById("detalle");
     detalle.hidden = false;
+    const esInventario = nombre === "Inventario general";
+    document.getElementById("inventarioModulo").hidden = !esInventario;
+    document.getElementById("pendienteModulo").hidden = esInventario;
+    if (esInventario) cargarInventario();
+    else limpiarInventario();
     detalle.scrollIntoView({behavior: "smooth"});
 }
     
     function cerrar() {
         document.getElementById("detalle").hidden = true;
+        limpiarInventario();
         window.scrollTo({top: 0, behavior: "smooth"});
     }
     </script>
@@ -372,6 +391,56 @@ botonSalir.style.cssText = `
 
 document.body.appendChild(botonSalir);
 
+
+let inventario = [], solicitudInv = 0, usuarioActual = null;
+const fmtInv = new Intl.NumberFormat('es-AR', {maximumFractionDigits:2});
+const porId = id => document.getElementById(id);
+const normal = x => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const numero = x => Number(x ?? 0);
+function limpiarInventario(){
+    ++solicitudInv; inventario=[];
+    porId('invFilas').replaceChildren(); porId('invResumen').textContent='';
+    porId('invStatus').textContent='';
+}
+function codigo(r){return String(r.codigo ?? r.recipiente ?? r.id ?? '—');}
+function celda(fila, texto){const td=document.createElement('td');td.textContent=texto;fila.append(td);return td;}
+function mostrarInventario(){
+    const q=normal(porId('invBuscar').value.trim()), filtro=porId('invFiltro').value;
+    const filas=inventario.filter(r=>{
+        const cap=numero(r.capacidad), stock=numero(r.litros_ocupados);
+        const texto=normal([codigo(r),r.tipo,r.tipo_recipiente,...r.vinos.flatMap(v=>[v.propietario,v.varietal,v.cosecha,v.denominacion,v.color,v.nivel])].join(' '));
+        return texto.includes(q) && (filtro==='todos'||(filtro==='ocupado'&&stock>0)||(filtro==='vacio'&&stock===0&&cap>0)||(filtro==='sin'&&cap<=0));
+    });
+    const tbody=porId('invFilas');tbody.replaceChildren();
+    porId('invResumen').textContent=`${filas.length} recipientes · Capacidad: ${fmtInv.format(filas.reduce((a,r)=>a+numero(r.capacidad),0))} L · Stock: ${fmtInv.format(filas.reduce((a,r)=>a+numero(r.litros_ocupados),0))} L`;
+    for(const r of filas){
+        const cap=numero(r.capacidad),stock=numero(r.litros_ocupados), pct=cap>0?stock*100/cap:0;
+        const tr=document.createElement('tr');
+        celda(tr,codigo(r));celda(tr,cap>0?fmtInv.format(cap):'Sin configurar');celda(tr,fmtInv.format(stock));celda(tr,cap>0?fmtInv.format(cap-stock):'—');
+        const td=celda(tr,cap>0?fmtInv.format(pct)+' %':'—');
+        if(cap>0){const bar=document.createElement('div');bar.className='inv-bar';const fill=document.createElement('span');fill.style.width=Math.max(0,Math.min(100,pct))+'%';bar.append(fill);td.append(bar);}
+        celda(tr,r.vinos.length?[...new Set(r.vinos.map(v=>[v.denominacion,v.propietario].filter(Boolean).join(' / ')))].join(' · '):stock>0?'Sin detalle':'Vacío');
+        const action=celda(tr,'');const b=document.createElement('button');b.type='button';b.textContent='Ver';b.setAttribute('aria-expanded','false');action.append(b);
+        const detail=document.createElement('tr');detail.hidden=true;detail.className='inv-detail';const d=celda(detail,'');d.colSpan=7;
+        if(!r.vinos.length)d.textContent='Sin lotes registrados en este recipiente.';
+        for(const v of r.vinos){const p=document.createElement('p');p.textContent=[v.propietario,v.denominacion,v.color,v.varietal,v.cosecha,v.nivel?'Nivel '+v.nivel:'',fmtInv.format(numero(v.litros))+' L'].filter(x=>x!==null&&x!==undefined&&x!=='').join(' · ');d.append(p);}
+        b.onclick=()=>{detail.hidden=!detail.hidden;b.textContent=detail.hidden?'Ver':'Ocultar';b.setAttribute('aria-expanded',String(!detail.hidden));};tbody.append(tr,detail);
+    }
+    if(!filas.length){const tr=document.createElement('tr');celda(tr,'No hay recipientes que coincidan con los filtros.').colSpan=7;tbody.append(tr);}
+}
+async function cargarInventario(){
+    limpiarInventario();const version=solicitudInv;
+    if(!usuarioActual){porId('invStatus').textContent='Iniciá sesión.';return;}
+    porId('invStatus').textContent='Consultando inventario…';
+    try{const {data,error}=await db.rpc('inventario_administrador');if(version!==solicitudInv)return;if(error)throw error;if(!Array.isArray(data))throw new Error('Formato inesperado');
+        inventario=data.map(r=>({...r,vinos:Array.isArray(r.vinos)?r.vinos:[]})).sort((a,b)=>codigo(a).localeCompare(codigo(b),'es',{numeric:true}));
+        mostrarInventario();porId('invStatus').textContent='Actualizado: '+new Date().toLocaleString('es-AR');
+    }catch(e){if(version!==solicitudInv)return;porId('invStatus').textContent='No se pudo consultar el inventario: '+(e.message||'Error de conexión');console.error(e);}
+}
+porId('invBuscar').addEventListener('input',mostrarInventario);
+porId('invFiltro').addEventListener('change',mostrarInventario);
+porId('invActualizar').addEventListener('click',cargarInventario);
+
 let versionPanel = 0;
 
 async function cargarPanel(version) {
@@ -399,7 +468,7 @@ async function cargarPanel(version) {
             formato.format(data.propietarios);
 
         estado.textContent =
-            "Versión 0.3 — Base de datos conectada";
+            "Versión 0.4 — Base de datos conectada";
 
     } catch (error) {
         if (version !== versionPanel) return;
@@ -412,6 +481,15 @@ async function cargarPanel(version) {
 }
 
 function actualizarSesion(session) {
+    const nuevoUsuario = session?.user?.id ?? null;
+    if (nuevoUsuario !== usuarioActual || !session) {
+        limpiarInventario();
+        porId('detalle').hidden = true;
+        porId('inventarioModulo').hidden = true;
+        porId('invBuscar').value = '';
+        porId('invFiltro').value = 'todos';
+    }
+    usuarioActual = nuevoUsuario;
     const version = ++versionPanel;
 
     contenido.forEach(el => {
