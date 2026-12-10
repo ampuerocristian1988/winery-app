@@ -167,22 +167,22 @@ footer {
 
         <div class="indicador">
             Stock total
-            <strong>— L</strong>
+            <strong id="stockTotal">— L</strong>
         </div>
 
         <div class="indicador">
             Capacidad ocupada
-            <strong>— %</strong>
+            <strong id="capacidadOcupada">— %</strong>
         </div>
 
         <div class="indicador">
             Recipientes disponibles
-            <strong>—</strong>
+            <strong id="recipientesDisponibles">—</strong>
         </div>
 
         <div class="indicador">
             Propietarios
-            <strong>—</strong>
+            <strong id="totalPropietarios">—</strong>
         </div>
 
     </div>
@@ -372,15 +372,67 @@ botonSalir.style.cssText = `
 
 document.body.appendChild(botonSalir);
 
+let versionPanel = 0;
+
+async function cargarPanel(version) {
+    const estado = document.querySelector(".estado");
+
+    try {
+        const { data, error } = await db.rpc("panel_administrador");
+
+        if (version !== versionPanel) return;
+        if (error) throw error;
+        if (!data) throw new Error("Sin datos");
+
+        const formato = new Intl.NumberFormat("es-AR");
+
+        document.getElementById("stockTotal").textContent =
+            formato.format(data.stock_total) + " L";
+
+        document.getElementById("capacidadOcupada").textContent =
+            formato.format(data.porcentaje_ocupacion) + " %";
+
+        document.getElementById("recipientesDisponibles").textContent =
+            formato.format(data.recipientes_disponibles);
+
+        document.getElementById("totalPropietarios").textContent =
+            formato.format(data.propietarios);
+
+        estado.textContent =
+            "Versión 0.3 — Base de datos conectada";
+
+    } catch (error) {
+        if (version !== versionPanel) return;
+
+        estado.textContent =
+            "Panel no disponible. Verificá tus permisos.";
+
+        console.error("Error al cargar el panel:", error);
+    }
+}
+
 function actualizarSesion(session) {
+    const version = ++versionPanel;
+
     contenido.forEach(el => {
         el.style.visibility = session ? "" : "hidden";
     });
 
     pantalla.style.display = session ? "none" : "flex";
     botonSalir.hidden = !session;
-}
 
+    document.getElementById("stockTotal").textContent = "— L";
+    document.getElementById("capacidadOcupada").textContent = "— %";
+    document.getElementById("recipientesDisponibles").textContent = "—";
+    document.getElementById("totalPropietarios").textContent = "—";
+
+    document.querySelector(".estado").textContent =
+        session ? "Consultando base de datos..." : "Sesión cerrada";
+
+    if (session) {
+        setTimeout(() => cargarPanel(version), 0);
+    }
+}
 actualizarSesion(null);
 
 document.getElementById("formLogin")
