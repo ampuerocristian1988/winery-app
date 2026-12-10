@@ -1,0 +1,293 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Winery App</title>
+
+<style>
+:root {
+    --vino: #702d40;
+    --oscuro: #20252d;
+    --fondo: #f4f5f7;
+    --texto: #263238;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+}
+
+header {
+    background: var(--oscuro);
+    color: white;
+    padding: 24px 30px;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: 3px;
+}
+
+header p {
+    margin: 8px 0 0;
+    color: #c5c8cd;
+    font-size: 14px;
+}
+
+main {
+    max-width: 1250px;
+    margin: auto;
+    padding: 30px 20px;
+}
+
+.estado {
+    background: #fff;
+    border-left: 4px solid var(--vino);
+    padding: 15px;
+    margin-bottom: 25px;
+    border-radius: 6px;
+}
+
+.indicadores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.indicador {
+    background: white;
+    padding: 22px;
+    border-radius: 10px;
+    border: 1px solid #e1e4e8;
+}
+
+.indicador strong {
+    display: block;
+    font-size: 28px;
+    margin-top: 12px;
+    color: var(--vino);
+}
+
+.modulos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px;
+}
+
+.modulo {
+    background: white;
+    padding: 25px;
+    border: 1px solid #e1e4e8;
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--texto);
+    font-family: inherit;
+    transition: 0.2s;
+}
+
+.modulo:hover {
+    border-color: var(--vino);
+    transform: translateY(-3px);
+    box-shadow: 0 5px 15px #00000012;
+}
+
+.modulo h3 {
+    color: var(--vino);
+    font-size: 19px;
+}
+
+.modulo p {
+    color: #687078;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.icono {
+    font-size: 30px;
+}
+
+#detalle {
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    margin-top: 25px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.cerrar {
+    background: var(--vino);
+    color: white;
+    border: 0;
+    border-radius: 6px;
+    padding: 12px 20px;
+    cursor: pointer;
+}
+
+footer {
+    text-align: center;
+    color: #687078;
+    font-size: 12px;
+    padding: 30px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>WINERY APP</h1>
+    <p>Sistema integral de gestión vitivinícola</p>
+</header>
+
+<main>
+
+    <h2>Panel de control</h2>
+
+    <div class="estado">
+        Versión 0.1 — Demostración
+        <br>
+        Base de datos aún no conectada.
+    </div>
+
+    <div class="indicadores">
+
+        <div class="indicador">
+            Stock total
+            <strong>— L</strong>
+        </div>
+
+        <div class="indicador">
+            Capacidad ocupada
+            <strong>— %</strong>
+        </div>
+
+        <div class="indicador">
+            Recipientes disponibles
+            <strong>—</strong>
+        </div>
+
+        <div class="indicador">
+            Propietarios
+            <strong>—</strong>
+        </div>
+
+    </div>
+
+    <h2>Gestión operativa</h2>
+
+    <div class="modulos">
+
+        <button class="modulo"
+            onclick="abrir('Inventario general')">
+            <span class="icono">📊</span>
+            <h3>Inventario general</h3>
+            <p>Stock, ocupación y disponibilidad
+            de recipientes.</p>
+        </button>
+
+        <button class="modulo"
+            onclick="abrir('Nuevo movimiento')">
+            <span class="icono">🔄</span>
+            <h3>Nuevo movimiento</h3>
+            <p>Ingresos, egresos, trasiegos
+            y operaciones múltiples.</p>
+        </button>
+
+        <button class="modulo"
+            onclick="abrir('Cortes de vinos')">
+            <span class="icono">🍷</span>
+            <h3>Cortes de vinos</h3>
+            <p>Mezclas, denominaciones,
+            propietarios y mermas.</p>
+        </button>
+
+        <button class="modulo"
+            onclick="abrir('Lotes de barricas')">
+            <span class="icono">🛢️</span>
+            <h3>Lotes de barricas</h3>
+            <p>Configuración, capacidad
+            variable e inventario.</p>
+        </button>
+
+        <button class="modulo"
+            onclick="abrir('Propietarios')">
+            <span class="icono">👥</span>
+            <h3>Propietarios</h3>
+            <p>Inventario individual
+            de cada productor.</p>
+        </button>
+
+        <button class="modulo"
+            onclick="abrir('Trazabilidad')">
+            <span class="icono">🔎</span>
+            <h3>Trazabilidad</h3>
+            <p>Origen, genealogía e historial
+            de cada vino.</p>
+        </button>
+
+        <button class="modulo"
+            onclick="abrir('Reportes mensuales')">
+            <span class="icono">📋</span>
+            <h3>Reportes mensuales</h3>
+            <p>Guarda, traslados y
+            fraccionamiento.</p>
+        </button>
+
+        <button class="modulo"
+            onclick="abrir('Configuración')">
+            <span class="icono">⚙️</span>
+            <h3>Configuración</h3>
+            <p>Usuarios, catálogos
+            y parámetros del sistema.</p>
+        </button>
+
+    </div>
+
+    <section id="detalle" hidden>
+        <h2 id="tituloModulo"></h2>
+        <p>
+            Módulo pendiente de implementación.
+            Todavía no se realizan operaciones
+            sobre la base de datos.
+        </p>
+        <button class="cerrar" onclick="cerrar()">
+            Volver al panel
+        </button>
+    </section>
+
+</main>
+
+<footer>
+    WINERY APP | Versión 0.1 | Gestión vitivinícola
+</footer>
+
+<script>
+function abrir(nombre) {
+    document.getElementById("tituloModulo").textContent = nombre;
+    const detalle = document.getElementById("detalle");
+    detalle.hidden = false;
+    detalle.scrollIntoView({behavior: "smooth"});
+}
+
+function cerrar() {
+    document.getElementById("detalle").hidden = true;
+    window.scrollTo({top: 0, behavior: "smooth"});
+}
+</script>
+
+</body>
+</html>
