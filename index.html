@@ -162,7 +162,7 @@ footer {
     <h2>Panel de control</h2>
 
     <div class="estado">
-        Versión 0.7.2 — Verificando sesión
+        Versión 0.10 beta — Verificando sesión
         <br>
         
     </div>
@@ -193,7 +193,7 @@ footer {
 
     <h2>Gestión operativa</h2>
 
-    <div class="modulos"><button class="modulo" onclick="abrir('Inventario inicial')"><span class="icono">📝</span><h3>Inventario inicial</h3><p>Relevamiento manual de recipientes y vinos.</p></button>
+    <div class="modulos"><button class="modulo" onclick="abrir('Operaciones adicionales')"><span class="icono">🚚</span><h3>Operaciones adicionales</h3><p>Desvines, camiones, fraccionamiento, titularidad y ajustes.</p></button><button class="modulo" onclick="abrir('Inventario inicial')"><span class="icono">📝</span><h3>Inventario inicial</h3><p>Relevamiento manual de recipientes y vinos.</p></button>
 
         <button class="modulo"
             onclick="abrir('Inventario general')">
@@ -294,7 +294,7 @@ footer {
 </main>
 
 <footer>
-    WINERY APP | Versión 0.7.2 | Gestión vitivinícola
+    WINERY APP | Versión 0.10 beta | Gestión vitivinícola
 </footer>
 
 <script>
@@ -523,7 +523,7 @@ async function cargarPanel(version) {
             formato.format(data.propietarios);
 
         estado.textContent =
-            "Versión 0.7.2 — Base de datos conectada";
+            "Versión 0.10 beta — Base de datos conectada";
 
     } catch (error) {
         if (version !== versionPanel) return;
@@ -614,5 +614,19 @@ db.auth.getSession().then(({ data, error }) => {
 });
 </script>
 
+<script>
+const v10=document.createElement('section');v10.hidden=true;v10.innerHTML=`<h3>Operaciones adicionales</h3><form id="v10form"><fieldset id="v10fields"><label>Tipo de operación <select id="v10tipo"></select></label><div id="v10rows"></div><button type="button" id="v10add">Agregar fila</button><label>Observaciones / remito / motivo <textarea id="v10obs"></textarea></label><label><input type="checkbox" id="v10merma"> Confirmo las mermas reales</label><button type="submit">Confirmar operación</button></fieldset></form><p id="v10status" role="status"></p><button type="button" id="v10reload">Actualizar datos</button>`;document.getElementById('detalle').insertBefore(v10,document.getElementById('detalle').querySelector('.cerrar'));
+const v10types=[['DESVINE','Desvine'],['DESCARGA','Descarga de camión'],['CARGA','Carga de camión'],['FRACCIONADO','Fraccionamiento'],['LLENADO_BARRICAS','Llenado de barricas'],['VACIADO_BARRICAS','Vaciado de barricas'],['TITULARIDAD','Cambio de titularidad'],['COMPRAVENTA','Compraventa'],['AJUSTE','Ajuste de inventario'],['CONFIG','Configurar lote de barricas']];
+for(const [k,t] of v10types)opcion(porId('v10tipo'),k,t);
+let v10cat,v10inv,v10busy=false,v10token=null,v10generation=0;
+function v10row(){if(!v10cat)return;const tipo=porId('v10tipo').value;const row=document.createElement('div');row.className='ini-row ini-grid';const field=(name,label,items)=>{const wrap=document.createElement('label');wrap.textContent=label;const el=document.createElement(items?'select':'input');el.name=name;el.required=true;if(items){opcion(el,'','Seleccionar');for(const [v,t] of items)opcion(el,v,t);}wrap.append(el);row.append(wrap);return el;};const num=(n,t)=>{const e=field(n,t);e.type='number';e.min='0.01';e.step='0.01';return e;};const rs=v10cat.recipientes.filter(r=>r.relevado&&(tipo==='CONFIG'?r.tipo==='BARRICAS':Number(r.capacidad_litros)>0));const stock=r=>v10inv.find(x=>String(x.id)===String(r.id));const recs=rs.filter(r=>tipo==='CONFIG'?Number(stock(r)?.litros_ocupados||0)===0:tipo==='LLENADO_BARRICAS'?r.tipo==='PILETA':tipo==='VACIADO_BARRICAS'?r.tipo==='BARRICAS':true);const rec=field('recipiente_id','Recipiente',recs.map(r=>[r.id,r.codigo+' · '+fmtInv.format(Number(stock(r)?.litros_ocupados||0))+' L']));if(tipo==='CONFIG'){const n=num('cantidad','Cantidad de barricas');n.min='1';n.step='1';num('capacidad','Litros por barrica').value=225;}else{let sense;if(tipo==='AJUSTE')sense=field('sentido','Sentido',[['EGRESO','Disminuir stock'],['INGRESO','Aumentar stock existente']]);const ingreso=['DESVINE','DESCARGA'].includes(tipo);if(!ingreso){const lote=field('lote_id','Lote existente',[]);rec.onchange=()=>{lote.replaceChildren();opcion(lote,'','Seleccionar');for(const l of (stock({id:rec.value})?.vinos||[]))opcion(lote,l.lote_id,l.propietario+' · '+l.denominacion+' · '+l.cosecha+' · '+l.litros+' L');};}num('litros','Litros');if(ingreso||['TITULARIDAD','COMPRAVENTA'].includes(tipo)){const p=field('propietario_id',ingreso?'Propietario':'Nuevo propietario',v10cat.propietarios.map(x=>[x.id,x.nombre]));const n=field('nivel_id','Nivel',[]);p.onchange=()=>{n.replaceChildren();const own=v10cat.propietarios.find(x=>String(x.id)===p.value)?.propio;for(const x of v10cat.niveles.filter(x=>own?x.codigo!=='NN':x.codigo==='NN'))opcion(n,x.id,x.codigo);};if(ingreso){for(const [key,label] of [['colores','Color'],['varietales','Varietal'],['cosechas','Cosecha']])field(({colores:'color_id',varietales:'varietal_id',cosechas:'cosecha_id'})[key],label,v10cat[key].map(x=>[x.id,x.nombre||x.anio]));field('denominacion','Denominación');}}if(['LLENADO_BARRICAS','VACIADO_BARRICAS'].includes(tipo)){field('destino_id','Destino',rs.filter(r=>r.tipo===(tipo==='LLENADO_BARRICAS'?'BARRICAS':'PILETA')).map(r=>[r.id,r.codigo]));num('litros_destino','Litros ingresados');}}const del=document.createElement('button');del.type='button';del.textContent='Quitar';del.onclick=()=>row.remove();row.append(del);porId('v10rows').append(row);}
+function v10reset(){porId('v10rows').replaceChildren();porId('v10add').hidden=porId('v10tipo').value==='CONFIG';v10token=null;v10row();}
+async function v10load(){if(v10busy)return;const g=++v10generation;porId('v10fields').disabled=true;porId('v10status').textContent='Consultando…';try{const [a,b]=await Promise.all([db.rpc('catalogos_inicial'),db.rpc('inventario_administrador')]);if(g!==v10generation)return;if(a.error||b.error)throw a.error||b.error;v10cat=a.data;v10inv=b.data;v10reset();porId('v10fields').disabled=false;porId('v10status').textContent='Listo. Solo recipientes relevados.';}catch(e){porId('v10status').textContent=e.message;}}
+porId('v10tipo').onchange=v10reset;porId('v10add').onclick=v10row;porId('v10reload').onclick=v10load;
+porId('v10form').onsubmit=async e=>{e.preventDefault();if(v10busy)return;const rows=[...porId('v10rows').children].map(r=>Object.fromEntries([...r.querySelectorAll('[name]')].map(x=>[x.name,['denominacion','sentido'].includes(x.name)?x.value:Number(x.value)])));if(!rows.length||!confirm('¿Confirmar operación real?'))return;v10busy=true;porId('v10fields').disabled=true;porId('v10reload').disabled=true;const tipo=porId('v10tipo').value;const obs=porId('v10obs').value;v10token=v10token||crypto.randomUUID();try{const r=rows[0];const {data,error}=await (tipo==='CONFIG'?db.rpc('barricas_v010',{p_codigo:v10cat.recipientes.find(x=>x.id==r.recipiente_id).codigo,p_cantidad:r.cantidad,p_capacidad:r.capacidad,p_observaciones:obs}):db.rpc('operacion_v010',{p_tipo:tipo,p_filas:rows,p_observaciones:obs,p_solicitud:v10token,p_acepta_merma:porId('v10merma').checked}));if(error)throw error;porId('v10status').textContent='Confirmado: '+(data.operacion_id||data.configuracion_id)+'. Actualizá para otra operación.';cargarPanel(versionPanel);}catch(e){porId('v10status').textContent='No se verificó la confirmación: '+e.message+'. Revisá inventario antes de repetir.';}finally{v10busy=false;porId('v10reload').disabled=false;}};
+const v10open=abrir;abrir=function(nombre){v10.hidden=true;++v10generation;v10open(nombre);if(['Operaciones adicionales','Lotes de barricas'].includes(nombre)){porId('pendienteModulo').hidden=true;v10.hidden=false;porId('v10tipo').value=nombre==='Lotes de barricas'?'CONFIG':'DESVINE';v10load();}};
+const v10close=cerrar;cerrar=function(){v10.hidden=true;++v10generation;v10close();};
+
+</script>
 </body>
 </html>
