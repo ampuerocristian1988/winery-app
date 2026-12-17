@@ -162,7 +162,7 @@ footer {
     <h2>Panel de control</h2>
 
     <div class="estado">
-        Versión 1.0 Piloto — Verificando sesión
+        Versión 1.0.1 Piloto — Verificando sesión
         <br>
         
     </div>
@@ -294,7 +294,7 @@ footer {
 </main>
 
 <footer>
-    WINERY APP | Versión 1.0 Piloto | Gestión vitivinícola
+    WINERY APP | Versión 1.0.1 Piloto | Gestión vitivinícola
 </footer>
 
 <script>
@@ -523,7 +523,7 @@ async function cargarPanel(version) {
             formato.format(data.propietarios);
 
         estado.textContent =
-            "Versión 1.0 Piloto — Base de datos conectada";
+            "Versión 1.0.1 Piloto — Base de datos conectada";
 
     } catch (error) {
         if (version !== versionPanel) return;
@@ -615,7 +615,7 @@ db.auth.getSession().then(({ data, error }) => {
 </script>
 
 <script>
-const v10=document.createElement('section');v10.hidden=true;v10.innerHTML=`<h3>Operaciones adicionales</h3><form id="v10form"><fieldset id="v10fields"><label>Tipo de operación <select id="v10tipo"></select></label><div id="v10rows"></div><button type="button" id="v10add">Agregar fila</button><label>Observaciones / remito / motivo <textarea id="v10obs"></textarea></label><label><input type="checkbox" id="v10merma"> Confirmo las mermas reales</label><button type="submit">Confirmar operación</button></fieldset></form><p id="v10status" role="status"></p><button type="button" id="v10reload">Actualizar datos</button>`;document.getElementById('detalle').insertBefore(v10,document.getElementById('detalle').querySelector('.cerrar'));
+const v10=document.createElement('section');v10.hidden=true;v10.innerHTML=`<h3>Operaciones adicionales</h3><form id="v10form"><fieldset id="v10fields"><label>Tipo de operación <select id="v10tipo"></select></label><div id="v10rows"></div><button type="button" id="v10add">Agregar fila</button><label>Observaciones / remito / motivo <textarea id="v10obs"></textarea></label><label><input type="checkbox" id="v10merma"> Confirmo las mermas reales</label><button type="submit">Confirmar operación</button></fieldset></form><p id="v10status" role="status"></p><button type="button" id="v10reload">Actualizar datos</button>`;document.getElementById('detalle').insertBefore(v10,document.querySelector('#detalle > button[onclick="cerrar()"]'));
 const v10types=[['DESVINE','Desvine'],['DESCARGA','Descarga de camión'],['CARGA','Carga de camión'],['FRACCIONADO','Fraccionamiento'],['LLENADO_BARRICAS','Llenado de barricas'],['VACIADO_BARRICAS','Vaciado de barricas'],['TITULARIDAD','Cambio de titularidad'],['COMPRAVENTA','Compraventa'],['AJUSTE','Ajuste de inventario'],['CONFIG','Configurar lote de barricas']];
 for(const [k,t] of v10types)opcion(porId('v10tipo'),k,t);
 let v10cat,v10inv,v10busy=false,v10token=null,v10generation=0;
@@ -630,7 +630,7 @@ const v10close=cerrar;cerrar=function(){v10.hidden=true;++v10generation;v10close
 </script>
 <script>
 const piloto=document.createElement('section');piloto.hidden=true;piloto.innerHTML=`<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end"><label>Consulta<br><select id="piModo"><option value="propietarios">Stock actual</option><option value="historial">Movimientos</option><option value="genealogia">Genealogía</option><option value="servicios">Servicios y guarda al cierre</option></select></label><label>Propietario<br><select id="piProp"><option value="">Todos</option></select></label><label>Desde<br><input type="date" id="piDesde"></label><label>Hasta<br><input type="date" id="piHasta"></label><button class="cerrar" id="piConsultar">Consultar</button><button class="cerrar" id="piExportar" disabled>Exportar CSV</button></div><p id="piEstado" role="status"></p><div class="inv-scroll"><table class="inv-table" id="piTabla"></table></div>`;
-porId('detalle').insertBefore(piloto,porId('detalle').querySelector('button.cerrar:last-child'));
+porId('detalle').insertBefore(piloto,document.querySelector('#detalle > button[onclick="cerrar()"]'));
 let piGen=0,piRows=[];
 function piClear(){++piGen;piRows=[];porId('piTabla').replaceChildren();porId('piExportar').disabled=true;porId('piEstado').textContent='';}
 function piDates(){const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Mendoza',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const s=Object.fromEntries(d.map(x=>[x.type,x.value]));porId('piHasta').value=`${s.year}-${s.month}-${s.day}`;porId('piDesde').value=`${s.year}-${s.month}-01`;}
